@@ -21,9 +21,104 @@
 <meta name="twitter:title" content="오목 도감">
 <meta name="twitter:description" content="15×15 한 판, 3분이면 끝나요. 스테이지 1-1~1-10 도전과 AI 대전, 한 폰 2인 대전.">
 <meta name="twitter:image" content="./og-image_1200x600_omok.png">
+<!-- ══════════════════════════════════════════════════════════
+     원스토어 H5 Game SDK v1.2.0 (Web 상품)
+     · 게임 코드보다 먼저 로드합니다. 일반 브라우저(미지원 환경)에서는
+       initializeAsync() 가 { err: "Platform Not Supported" } 로 끝나고,
+       아래 catch 로 흘러 게임은 아무 제약 없이 그대로 실행됩니다.
+     ══════════════════════════════════════════════════════════ -->
+<script type="module">
+import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js";
+
+(function () {
+  var sdk = null;
+  try { sdk = createSDK(); } catch (e) { sdk = null; }
+  if (!sdk) return;
+
+  /* 진단용 (개발자도구에서 확인): __onestore.state */
+  window.__onestore = {
+    sdk: sdk,
+    version: (typeof sdk.getSDKVersion === "function" ? sdk.getSDKVersion() : "1.2.0"),
+    info: null,
+    err: null,
+    started: false
+  };
+
+  /* ── 브리지: 게임 쪽(window.__omokBridge)으로 위임. 없으면 조용히 무시 ── */
+  function bridge() { return window.__omokBridge || null; }
+
+  /* ① 리스너는 initializeAsync() 이전에 등록 (초기화 직후 이벤트가 올 수 있음) */
+  sdk.on("pause", function (ev) {
+    var b = bridge();
+    if (b && b.pause) b.pause(ev);            // 음소거 + 일시정지 + 진행 저장
+  });
+  sdk.on("resume", function (ev) {
+    var b = bridge();
+    if (b && b.resume) b.resume(ev);          // ev.ringerSilent 반영 후 소리 복구
+  });
+  sdk.on("exit", function () {
+    var b = bridge();
+    if (b && b.saveProgress) b.saveProgress(); // localStorage 동기 저장 (0.5초 이내)
+  });
+
+  /* ② Lifecycle: initializeAsync → setLoadingProgress → startGameAsync */
+  sdk.initializeAsync().then(function (info) {
+    window.__onestore.info = info || null;
+    if (info && info.err) {                       // 일반 브라우저 — 폴백, 게임은 계속 실행
+      window.__onestore.err = info.err;
+      return;
+    }
+    applyEnvironment(info);
+    /* 홈의 '앱을 나갈까요?' 확인 후에는 원스토어 앱 종료 절차를 사용합니다 */
+    window.__omokQuit = function () { try { sdk.quit(); } catch (e) {} };
+    try { sdk.setLoadingProgress(30); } catch (e) {}
+    waitGameReady(function () {
+      try { sdk.setLoadingProgress(100); } catch (e) {}
+      var p = null;
+      try { p = sdk.startGameAsync(); } catch (e) { p = null; }
+      window.__onestore.started = true;
+      if (p && typeof p.then === "function") p.then(function () {}, function () {});
+    });
+  }).catch(function (e) {
+    /* 초기화 실패(앱 응답 없음·timeout·import 실패 등) — 게임 실행을 막지 않습니다 */
+    try { window.__onestore.err = (e && e.reason) || "initialize_failed"; } catch (_) {}
+  });
+
+  /* locale · ringerSilent · safeArea 반영 */
+  function applyEnvironment(info) {
+    try {
+      var b = bridge();
+      if (b && b.applyEnvironment) b.applyEnvironment(info);
+      var sa = info && info.safeArea;
+      if (sa && typeof sa === "object") {
+        var st = document.documentElement.style;
+        if (typeof sa.top === "number") st.setProperty("--safe-top", Math.max(0, sa.top) + "px");
+        if (typeof sa.bottom === "number") st.setProperty("--safe-bottom", Math.max(0, sa.bottom) + "px");
+        if (typeof sa.left === "number") st.setProperty("--safe-left", Math.max(0, sa.left) + "px");
+        if (typeof sa.right === "number") st.setProperty("--safe-right", Math.max(0, sa.right) + "px");
+      }
+    } catch (e) {}
+  }
+
+  /* 게임(DOM)이 준비된 뒤에만 로딩 완료를 알립니다. 최대 1.2초 기다린 뒤 진행 */
+  function waitGameReady(fn) {
+    var b = bridge();
+    if (b && b.isReady && b.isReady()) { fn(); return; }
+    var done = false;
+    var go = function () {
+      if (done) return;
+      done = true;
+      document.removeEventListener("omok:ready", go);
+      fn();
+    };
+    document.addEventListener("omok:ready", go);
+    setTimeout(go, 1200);
+  }
+})();
+</script>
 <style>
   /* ══════════════════════════════════════════════════
-     한판 오목 v1.2 — 토스 앱인토스 미니앱
+     한판 오목 v1.2 — 원스토어 Web 상품 (H5 Game SDK v1.2.0) 빌드
      라이트 · 한글 · 외부 CDN 없음 · 단일 HTML
      ══════════════════════════════════════════════════ */
   :root{
@@ -33,6 +128,8 @@
     --g100:#F2F4F6; --g50:#F7F8FA; --white:#fff;
     --warn:#F04452; --ok:#12B76A; --gold:#C79A3B;
     --r-card:20px; --r-btn:16px;
+    /* 원스토어 SDK safeArea 인셋 (applyEnvironment 에서 px 로 채움) */
+    --safe-top:0px; --safe-bottom:0px; --safe-left:0px; --safe-right:0px;
     --sans:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
     --shadow-card:0 1px 2px rgba(23,31,40,.04), 0 6px 20px -8px rgba(23,31,40,.10);
   }
@@ -55,7 +152,7 @@
   .view.is-out{pointer-events:none}
 
   /* ─────────── 홈 헤더 ─────────── */
-  .hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 18px 8px;flex:none}
+  .hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + max(env(safe-area-inset-top), var(--safe-top, 0px))) 18px 8px;flex:none}
   .brand{display:flex;align-items:center;gap:8px}
   .brand-mark{position:relative;width:26px;height:26px;flex:none}
   .brand-mark i{position:absolute;width:19px;height:19px;border-radius:50%;display:block}
@@ -71,7 +168,7 @@
   .icon-btn:active{background:rgba(0,0,0,.05)}
   .icon-btn svg{width:22px;height:22px}
 
-  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));overscroll-behavior:contain}
 
   /* ─────────── 히어로 ─────────── */
   .hero{position:relative;padding:10px 4px 20px}
@@ -174,7 +271,7 @@
 
   /* ─────────── 게임 화면 ─────────── */
   .view-game{background:var(--g100)}
-  .g-hdr{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 4px;flex:none}
+  .g-hdr{display:flex;align-items:center;gap:6px;padding:calc(8px + max(env(safe-area-inset-top), var(--safe-top, 0px))) 12px 4px;flex:none}
   .g-title{flex:1;text-align:center;min-width:0}
   .g-title b{display:block;font-size:15px;font-weight:800;letter-spacing:-0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g-title span{display:block;font-size:11px;color:var(--g500);font-weight:600;margin-top:1px}
@@ -293,7 +390,7 @@
   .stone.win::after{content:"";position:absolute;inset:-18%;border-radius:50%;border:2px solid rgba(255,196,80,.9)}
 
   /* 게임 컨트롤 */
-  .g-controls{display:flex;gap:8px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));flex:none}
+  .g-controls{display:flex;gap:8px;padding:14px 16px calc(14px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));flex:none}
   .ctrl{flex:1;height:54px;border-radius:16px;background:#fff;box-shadow:var(--shadow-card);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     font-size:11.5px;font-weight:700;color:var(--g700);transition:transform .12s}
@@ -303,7 +400,7 @@
   .ctrl.primary{background:var(--g900);color:#fff;box-shadow:0 6px 16px -10px rgba(25,31,40,.9)}
 
   /* 복기 바 */
-  .replay-bar{position:relative;margin:0 12px calc(10px + env(safe-area-inset-bottom));
+  .replay-bar{position:relative;margin:0 12px calc(10px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));
     background:#fff;border-radius:18px;box-shadow:0 10px 26px -14px rgba(23,31,40,.35);
     padding:10px 12px 12px;z-index:12;animation:upIn .24s ease both;
     box-shadow:0 1px 2px rgba(23,31,40,.05),0 10px 26px -16px rgba(23,31,40,.35)}
@@ -324,12 +421,12 @@
   .rp-range::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--blue);border-radius:50%;background:#fff}
 
   /* 토스트 */
-  .toast{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translate(-50%,-8px);
+  .toast{position:fixed;left:50%;top:calc(62px + max(env(safe-area-inset-top), var(--safe-top, 0px)));transform:translate(-50%,-8px);
     background:rgba(25,31,40,.92);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;
     z-index:80;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80%;text-align:center;
     letter-spacing:-0.01em;backdrop-filter:blur(6px)}
   .toast.show{opacity:1;transform:translate(-50%,0)}
-  @media (max-height:700px){ .toast{top:auto;bottom:calc(112px + env(safe-area-inset-bottom))} }
+  @media (max-height:700px){ .toast{top:auto;bottom:calc(112px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)))} }
 
   /* ─────────── 시트 공통 ─────────── */
   .sheet{position:fixed;inset:0;z-index:60}
@@ -347,7 +444,7 @@
   .sheet-close{width:34px;height:34px;border-radius:50%;background:var(--g100);display:grid;place-items:center;
     margin-left:auto;flex:none;color:var(--g600)}
   .sheet-close svg{width:16px;height:16px}
-  .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 20px calc(22px + env(safe-area-inset-bottom))}
+  .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 20px calc(22px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)))}
   .sheet-note{font-size:11.5px;color:var(--g400);line-height:1.65;margin:14px 0 0;letter-spacing:-0.01em}
   .sheet-pad{height:8px}
 
@@ -399,7 +496,7 @@
 
   /* 결과 시트 */
   .res-panel{padding-top:4px}
-  .res-body{padding:8px 24px calc(20px + env(safe-area-inset-bottom));text-align:center}
+  .res-body{padding:8px 24px calc(20px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));text-align:center}
   .res-ico{width:64px;height:64px;border-radius:50%;margin:2px auto 12px;position:relative}
   .res-ico::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(255,196,80,.55);
     animation:winPulse 1.6s ease-in-out infinite}
@@ -912,7 +1009,7 @@
 
 <script>
 /* ══════════════════════════════════════════════════════════════
-   오목 도감 v1.2 · 앱인토스(Apps in Toss) 미니앱
+   오목 도감 v1.2 · 원스토어 Web 상품 (H5 Game SDK v1.2.0) 빌드
    15×15 · 렌주룰 금수 · 스테이지 1-1~1-10 · 자유 대전 4단계
    한 폰 2인 · 2단 착수 · 복기 · 출석+도전 바둑돌 도감 7종
    v1.2 — 3일 연속 접속 보상 '겨울 눈꽃' 시즌 스킨 추가
@@ -1031,6 +1128,44 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   }
+
+  /* ───────────── 원스토어 H5 SDK 브리지 (v1.2.0) ─────────────
+     일반 브라우저에서는 한 번도 호출되지 않습니다.
+     HEAD 의 모듈 스크립트가 pause/resume/exit 를 이 함수들로 넘깁니다. */
+  var sdkPaused = false, sdkMuted = false, sdkReady = false;
+  function sdkSaveNow() {
+    /* exit: 0.5초 안에 끝나는 동기 저장만 */
+    try { save(); } catch (e) {}
+  }
+  function sdkPause(ev) {
+    sdkPaused = true;
+    try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {}
+    sdkSaveNow();
+  }
+  function sdkResume(ev) {
+    sdkPaused = false;
+    if (ev && typeof ev.ringerSilent === 'boolean') sdkMuted = ev.ringerSilent;
+    if (!sdkMuted && S.settings.sound) {
+      try { if (ac && ac.state === 'suspended') ac.resume(); } catch (e) {}
+    }
+  }
+  function sdkEnv(info) {
+    if (info && typeof info.ringerSilent === 'boolean') sdkMuted = info.ringerSilent;
+  }
+  window.__omokBridge = {
+    pause: sdkPause,
+    resume: sdkResume,
+    applyEnvironment: sdkEnv,
+    saveProgress: sdkSaveNow,
+    isReady: function () { return sdkReady; },
+    requestQuit: function () {
+      try {
+        if (typeof window.__omokQuit === 'function') { sdkSaveNow(); window.__omokQuit(); return true; }
+      } catch (e) {}
+      return false;
+    },
+    state: function () { return { ready: sdkReady, paused: sdkPaused, muted: sdkMuted }; }
+  };
 
   /* ───────────── 날짜 · 출석 ───────────── */
   function ymd(d) {
@@ -2177,7 +2312,7 @@
   }
 
   function clack(isWin) {
-    if (!S.settings.sound) return;
+    if (!S.settings.sound || sdkMuted || sdkPaused) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -2239,6 +2374,8 @@
   /* ───────────── 나가기 · 종료 ───────────── */
   function closeMiniApp() {
     closing = true;
+    /* 원스토어 Web 상품: SDK quit() 로 종료 (저장은 quit 전에 동기로) */
+    try { if (window.__omokBridge && window.__omokBridge.requestQuit()) return; } catch (e) {}
     try {
       if (window.AppsInToss && typeof window.AppsInToss.close === 'function') { window.AppsInToss.close(); return; }
       if (window.__AIT_CLOSE && typeof window.__AIT_CLOSE === 'function') { window.__AIT_CLOSE(); return; }
@@ -2248,7 +2385,7 @@
       try { history.back(); } catch (e) {}
       setTimeout(function () {
         closing = false;
-        toast('토스 앱 아래 홈 바를 눌러 나갈 수 있어요');
+        toast('화면을 닫으면 앱을 나갈 수 있어요');
       }, 400);
     }, 120);
   }
@@ -2426,6 +2563,8 @@
     renderSettings();
     drawTurnStoneIdle();
     guardPush();
+    sdkReady = true;
+    try { document.dispatchEvent(new CustomEvent('omok:ready')); } catch (e) {}
     if (newly.length) {
       // 앱인토스 검수 기준: 진입하자마자 바텀시트를 자동으로 띄우지 않습니다.
       // 출석 보상은 토스트로 알리고, 실제 선택은 도감에서 하도록 유도합니다.
@@ -2591,7 +2730,8 @@
       for (var k = 0; k < moves.length; k++) if (board[idx(moves[k].r, moves[k].c)] === EMPTY) missing++;
       return { stones: cnt, moves: moves.length, stray: stray, missing: missing };
     },
-    forbidden: isForbidden
+    forbidden: isForbidden,
+    sdk: function () { return window.__omokBridge ? window.__omokBridge.state() : null; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
