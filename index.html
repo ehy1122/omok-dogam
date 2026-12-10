@@ -5,120 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#F2F4F6">
 <meta name="color-scheme" content="light">
-<title>오목 도감</title>
-<meta name="description" content="15×15 한 판, 3분이면 끝나요. 스테이지 1-1~1-10 도전과 AI 입문·중수·고수·명인 대전, 한 폰 2인 대전, 2단 착수와 금수 표시까지.">
-<meta name="application-name" content="오목 도감">
-<meta name="apple-mobile-web-app-title" content="오목 도감">
+<title>돌꾸 오목</title>
+<meta name="description" content="15×15 한 판, 3분이면 끝나요. 3챕터 30단계 스테이지(1-1~3-10)와 AI 입문·중수·고수·명인 대전, 한 폰 2인 대전, 2단 착수와 금수 표시까지.">
+<meta name="application-name" content="돌꾸 오목">
+<meta name="apple-mobile-web-app-title" content="돌꾸 오목">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="오목 도감">
-<meta property="og:title" content="오목 도감">
-<meta property="og:description" content="15×15 한 판, 3분이면 끝나요. 스테이지 1-1~1-10 도전과 AI 대전, 한 폰 2인 대전.">
-<meta property="og:image" content="./og-image_1200x600_omok.png">
+<meta property="og:site_name" content="돌꾸 오목">
+<meta property="og:title" content="돌꾸 오목">
+<meta property="og:description" content="15×15 한 판, 3분이면 끝나요. 3챕터 30단계 스테이지와 AI 대전, 한 폰 2인 대전.">
+<meta property="og:image" content="./og-image_1200x600_dolggu.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="600">
-<meta property="og:image:alt" content="오목 도감 — 나무 바둑판 위의 흑백 바둑돌">
+<meta property="og:image:alt" content="돌꾸 오목 — 나무 바둑판 위의 흑백 바둑돌">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="오목 도감">
-<meta name="twitter:description" content="15×15 한 판, 3분이면 끝나요. 스테이지 1-1~1-10 도전과 AI 대전, 한 폰 2인 대전.">
-<meta name="twitter:image" content="./og-image_1200x600_omok.png">
-<!-- ══════════════════════════════════════════════════════════
-     원스토어 H5 Game SDK v1.2.0 (Web 상품)
-     · 게임 코드보다 먼저 로드합니다. 일반 브라우저(미지원 환경)에서는
-       initializeAsync() 가 { err: "Platform Not Supported" } 로 끝나고,
-       아래 catch 로 흘러 게임은 아무 제약 없이 그대로 실행됩니다.
-     ══════════════════════════════════════════════════════════ -->
-<script type="module">
-import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js";
-
-(function () {
-  var sdk = null;
-  try { sdk = createSDK(); } catch (e) { sdk = null; }
-  if (!sdk) return;
-
-  /* 진단용 (개발자도구에서 확인): __onestore.state */
-  window.__onestore = {
-    sdk: sdk,
-    version: (typeof sdk.getSDKVersion === "function" ? sdk.getSDKVersion() : "1.2.0"),
-    info: null,
-    err: null,
-    started: false
-  };
-
-  /* ── 브리지: 게임 쪽(window.__omokBridge)으로 위임. 없으면 조용히 무시 ── */
-  function bridge() { return window.__omokBridge || null; }
-
-  /* ① 리스너는 initializeAsync() 이전에 등록 (초기화 직후 이벤트가 올 수 있음) */
-  sdk.on("pause", function (ev) {
-    var b = bridge();
-    if (b && b.pause) b.pause(ev);            // 음소거 + 일시정지 + 진행 저장
-  });
-  sdk.on("resume", function (ev) {
-    var b = bridge();
-    if (b && b.resume) b.resume(ev);          // ev.ringerSilent 반영 후 소리 복구
-  });
-  sdk.on("exit", function () {
-    var b = bridge();
-    if (b && b.saveProgress) b.saveProgress(); // localStorage 동기 저장 (0.5초 이내)
-  });
-
-  /* ② Lifecycle: initializeAsync → setLoadingProgress → startGameAsync */
-  sdk.initializeAsync().then(function (info) {
-    window.__onestore.info = info || null;
-    if (info && info.err) {                       // 일반 브라우저 — 폴백, 게임은 계속 실행
-      window.__onestore.err = info.err;
-      return;
-    }
-    applyEnvironment(info);
-    /* 홈의 '앱을 나갈까요?' 확인 후에는 원스토어 앱 종료 절차를 사용합니다 */
-    window.__omokQuit = function () { try { sdk.quit(); } catch (e) {} };
-    try { sdk.setLoadingProgress(30); } catch (e) {}
-    waitGameReady(function () {
-      try { sdk.setLoadingProgress(100); } catch (e) {}
-      var p = null;
-      try { p = sdk.startGameAsync(); } catch (e) { p = null; }
-      window.__onestore.started = true;
-      if (p && typeof p.then === "function") p.then(function () {}, function () {});
-    });
-  }).catch(function (e) {
-    /* 초기화 실패(앱 응답 없음·timeout·import 실패 등) — 게임 실행을 막지 않습니다 */
-    try { window.__onestore.err = (e && e.reason) || "initialize_failed"; } catch (_) {}
-  });
-
-  /* locale · ringerSilent · safeArea 반영 */
-  function applyEnvironment(info) {
-    try {
-      var b = bridge();
-      if (b && b.applyEnvironment) b.applyEnvironment(info);
-      var sa = info && info.safeArea;
-      if (sa && typeof sa === "object") {
-        var st = document.documentElement.style;
-        if (typeof sa.top === "number") st.setProperty("--safe-top", Math.max(0, sa.top) + "px");
-        if (typeof sa.bottom === "number") st.setProperty("--safe-bottom", Math.max(0, sa.bottom) + "px");
-        if (typeof sa.left === "number") st.setProperty("--safe-left", Math.max(0, sa.left) + "px");
-        if (typeof sa.right === "number") st.setProperty("--safe-right", Math.max(0, sa.right) + "px");
-      }
-    } catch (e) {}
-  }
-
-  /* 게임(DOM)이 준비된 뒤에만 로딩 완료를 알립니다. 최대 1.2초 기다린 뒤 진행 */
-  function waitGameReady(fn) {
-    var b = bridge();
-    if (b && b.isReady && b.isReady()) { fn(); return; }
-    var done = false;
-    var go = function () {
-      if (done) return;
-      done = true;
-      document.removeEventListener("omok:ready", go);
-      fn();
-    };
-    document.addEventListener("omok:ready", go);
-    setTimeout(go, 1200);
-  }
-})();
-</script>
+<meta name="twitter:title" content="돌꾸 오목">
+<meta name="twitter:description" content="15×15 한 판, 3분이면 끝나요. 3챕터 30단계 스테이지와 AI 대전, 한 폰 2인 대전.">
+<meta name="twitter:image" content="./og-image_1200x600_dolggu.png">
+<!-- PWA: Microsoft Store / 홈 화면 추가용 -->
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192x192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512x512.png">
+<link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192x192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   /* ══════════════════════════════════════════════════
-     한판 오목 v1.2 — 원스토어 Web 상품 (H5 Game SDK v1.2.0) 빌드
+     돌꾸 오목 v1.3 — 토스 앱인토스 미니앱
      라이트 · 한글 · 외부 CDN 없음 · 단일 HTML
      ══════════════════════════════════════════════════ */
   :root{
@@ -128,8 +41,6 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     --g100:#F2F4F6; --g50:#F7F8FA; --white:#fff;
     --warn:#F04452; --ok:#12B76A; --gold:#C79A3B;
     --r-card:20px; --r-btn:16px;
-    /* 원스토어 SDK safeArea 인셋 (applyEnvironment 에서 px 로 채움) */
-    --safe-top:0px; --safe-bottom:0px; --safe-left:0px; --safe-right:0px;
     --sans:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
     --shadow-card:0 1px 2px rgba(23,31,40,.04), 0 6px 20px -8px rgba(23,31,40,.10);
   }
@@ -152,7 +63,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .view.is-out{pointer-events:none}
 
   /* ─────────── 홈 헤더 ─────────── */
-  .hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + max(env(safe-area-inset-top), var(--safe-top, 0px))) 18px 8px;flex:none}
+  .hdr{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 18px 8px;flex:none}
   .brand{display:flex;align-items:center;gap:8px}
   .brand-mark{position:relative;width:26px;height:26px;flex:none}
   .brand-mark i{position:absolute;width:19px;height:19px;border-radius:50%;display:block}
@@ -168,7 +79,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .icon-btn:active{background:rgba(0,0,0,.05)}
   .icon-btn svg{width:22px;height:22px}
 
-  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));overscroll-behavior:contain}
+  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}
 
   /* ─────────── 히어로 ─────────── */
   .hero{position:relative;padding:10px 4px 20px}
@@ -271,7 +182,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
   /* ─────────── 게임 화면 ─────────── */
   .view-game{background:var(--g100)}
-  .g-hdr{display:flex;align-items:center;gap:6px;padding:calc(8px + max(env(safe-area-inset-top), var(--safe-top, 0px))) 12px 4px;flex:none}
+  .g-hdr{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 12px 4px;flex:none}
   .g-title{flex:1;text-align:center;min-width:0}
   .g-title b{display:block;font-size:15px;font-weight:800;letter-spacing:-0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g-title span{display:block;font-size:11px;color:var(--g500);font-weight:600;margin-top:1px}
@@ -390,7 +301,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .stone.win::after{content:"";position:absolute;inset:-18%;border-radius:50%;border:2px solid rgba(255,196,80,.9)}
 
   /* 게임 컨트롤 */
-  .g-controls{display:flex;gap:8px;padding:14px 16px calc(14px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));flex:none}
+  .g-controls{display:flex;gap:8px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));flex:none}
   .ctrl{flex:1;height:54px;border-radius:16px;background:#fff;box-shadow:var(--shadow-card);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     font-size:11.5px;font-weight:700;color:var(--g700);transition:transform .12s}
@@ -400,7 +311,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .ctrl.primary{background:var(--g900);color:#fff;box-shadow:0 6px 16px -10px rgba(25,31,40,.9)}
 
   /* 복기 바 */
-  .replay-bar{position:relative;margin:0 12px calc(10px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));
+  .replay-bar{position:relative;margin:0 12px calc(10px + env(safe-area-inset-bottom));
     background:#fff;border-radius:18px;box-shadow:0 10px 26px -14px rgba(23,31,40,.35);
     padding:10px 12px 12px;z-index:12;animation:upIn .24s ease both;
     box-shadow:0 1px 2px rgba(23,31,40,.05),0 10px 26px -16px rgba(23,31,40,.35)}
@@ -421,12 +332,12 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .rp-range::-moz-range-thumb{width:16px;height:16px;border:2px solid var(--blue);border-radius:50%;background:#fff}
 
   /* 토스트 */
-  .toast{position:fixed;left:50%;top:calc(62px + max(env(safe-area-inset-top), var(--safe-top, 0px)));transform:translate(-50%,-8px);
+  .toast{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translate(-50%,-8px);
     background:rgba(25,31,40,.92);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;
     z-index:80;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80%;text-align:center;
     letter-spacing:-0.01em;backdrop-filter:blur(6px)}
   .toast.show{opacity:1;transform:translate(-50%,0)}
-  @media (max-height:700px){ .toast{top:auto;bottom:calc(112px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)))} }
+  @media (max-height:700px){ .toast{top:auto;bottom:calc(112px + env(safe-area-inset-bottom))} }
 
   /* ─────────── 시트 공통 ─────────── */
   .sheet{position:fixed;inset:0;z-index:60}
@@ -444,7 +355,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .sheet-close{width:34px;height:34px;border-radius:50%;background:var(--g100);display:grid;place-items:center;
     margin-left:auto;flex:none;color:var(--g600)}
   .sheet-close svg{width:16px;height:16px}
-  .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 20px calc(22px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)))}
+  .sheet-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 20px calc(22px + env(safe-area-inset-bottom))}
   .sheet-note{font-size:11.5px;color:var(--g400);line-height:1.65;margin:14px 0 0;letter-spacing:-0.01em}
   .sheet-pad{height:8px}
 
@@ -496,7 +407,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
   /* 결과 시트 */
   .res-panel{padding-top:4px}
-  .res-body{padding:8px 24px calc(20px + max(env(safe-area-inset-bottom), var(--safe-bottom, 0px)));text-align:center}
+  .res-body{padding:8px 24px calc(20px + env(safe-area-inset-bottom));text-align:center}
   .res-ico{width:64px;height:64px;border-radius:50%;margin:2px auto 12px;position:relative}
   .res-ico::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(255,196,80,.55);
     animation:winPulse 1.6s ease-in-out infinite}
@@ -554,6 +465,27 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   .stage-chip[data-state="locked"]{color:var(--g400);background:var(--g100);box-shadow:none}
   .stage-more{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;margin-top:10px;
     font-size:12.5px;font-weight:700;color:var(--blue);padding:4px 0}
+
+  /* 챕터 탭 — 홈 카드·스테이지 시트 공통 */
+  .ch-tabs{display:flex;gap:4px;background:var(--g100);border-radius:13px;padding:3px;margin:0 0 10px}
+  .ch-tab{flex:1;min-width:0;height:46px;border-radius:10px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;color:var(--g600);
+    transition:background .15s,color .15s,box-shadow .15s}
+  .ch-tab b{font-size:12.5px;font-weight:800;letter-spacing:-0.02em;white-space:nowrap}
+  .ch-tab span{font-size:10.5px;font-weight:700;color:var(--g500);font-variant-numeric:tabular-nums;line-height:1.1}
+  .ch-tab[aria-selected="true"]{background:#fff;color:var(--g900);box-shadow:0 1px 3px rgba(23,31,40,.12)}
+  .ch-tab[aria-selected="true"] span{color:var(--blue)}
+  .ch-tabs.in-sheet{margin:2px 0 12px}
+
+  .ch-head{background:var(--g50);border-radius:14px;padding:11px 12px;margin:0 0 10px}
+  .ch-head-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+  .ch-head-top b{font-size:13px;font-weight:800;letter-spacing:-0.02em}
+  .ch-head-top span{flex:none;font-size:11px;font-weight:700;color:var(--g500);font-variant-numeric:tabular-nums}
+  .ch-head-desc{margin:0 0 8px;font-size:11.5px;color:var(--g600);line-height:1.45;letter-spacing:-0.01em}
+  .ch-bar{display:block;height:5px;border-radius:99px;background:var(--g200);overflow:hidden}
+  .ch-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7FB2FF,var(--blue));transition:width .3s}
+  .stage-info b em.now{font-style:normal;font-size:9.5px;font-weight:800;color:var(--blue);
+    background:var(--blue-weak);padding:1px 5px;border-radius:5px;vertical-align:1px}
 
   .stage-list{display:flex;flex-direction:column;gap:8px}
   .stage-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;
@@ -657,7 +589,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     <header class="hdr">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><i class="bm-b"></i><i class="bm-w"></i></span>
-        <span class="brand-name">오목 도감</span>
+        <span class="brand-name">돌꾸 오목</span>
       </div>
       <div class="hdr-actions">
         <button class="icon-btn" id="btnHomeSkins" aria-label="바둑돌 도감">
@@ -671,7 +603,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
     <div class="scroll">
       <div class="hero">
-        <p class="hero-kicker">15×15 · 스테이지 1-1부터 한 판씩</p>
+        <p class="hero-kicker">15×15 · 3챕터 30단계</p>
         <h1 class="hero-title">오늘도 <em>한 수</em>,<br>둬볼까요?</h1>
         <div class="hero-art" aria-hidden="true">
           <div class="art-board">
@@ -698,7 +630,8 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
           </div>
           <span class="stage-count" id="stageProgress">0/10</span>
         </div>
-        <div class="stage-grid" id="stageGridHome" role="group" aria-label="1-1부터 1-10 스테이지"></div>
+        <div class="ch-tabs" id="chTabsHome" role="tablist" aria-label="스테이지 챕터"></div>
+        <div class="stage-grid" id="stageGridHome" role="group" aria-label="챕터 1 스테이지"></div>
         <button class="btn btn-primary mt12" id="btnStagePlay">스테이지 1-1 · 첫 수 도전</button>
         <button class="stage-more" id="btnStageList">전체 스테이지 보기
           <svg viewBox="0 0 24 24" fill="none" width="13" height="13"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -766,7 +699,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
         <button class="btn btn-ghost" id="btnStartLocal">둘이서 두기</button>
       </div>
 
-      <p class="home-foot"><b>스테이지 1-1~1-10 · 렌주룰 금수 · 무르기 · 한 수씩 복기</b><br>광고 없이, 가볍게 한 판</p>
+      <p class="home-foot"><b>스테이지 1-1~3-10 · 렌주룰 금수 · 무르기 · 한 수씩 복기</b><br>광고 없이, 가볍게 한 판</p>
     </div>
   </section>
 
@@ -946,7 +879,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       <p>그래서 흑이 조금 불리해요. 흑을 잡고 이기면 더 잘 둔 거예요.</p>
       <p><b>오탭 방지</b> — 설정의 2단 착수를 켜 두면, 한 번 탭할 때 확대된 미리보기 돌이 떠요. 같은 자리를 한 번 더 탭해야 놓여요.</p>
       <p><b>무르기</b> — AI 대전·스테이지에서는 내 수와 AI의 응수까지 함께 물러요.</p>
-      <p><b>스테이지</b> — 1-1부터 1-10까지 순서대로 열려요. 이기면 다음 단계가 열리고, 무르기를 아끼면 별을 더 받아요.</p>
+      <p><b>스테이지</b> — 1-1부터 3-10까지 3개 챕터(입문·중급·고수) 순서대로 열려요. 이기면 다음 단계가 열리고, 무르기를 아끼면 별을 더 받아요.</p>
     </div>
   </div>
 </div>
@@ -998,6 +931,8 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       </button>
     </div>
     <div class="sheet-body">
+      <div class="ch-tabs in-sheet" id="chTabsSheet" role="tablist" aria-label="스테이지 챕터"></div>
+      <div class="ch-head" id="chHead"></div>
       <div class="stage-list" id="stageList"></div>
       <p class="sheet-note">이기면 다음 단계가 열려요. 무르기 없이 50수 안에 끝내면 별 세 개, 무르기 없이 이기면 두 개, 그냥 이기면 한 개를 받아요.</p>
       <div class="sheet-pad"></div>
@@ -1009,10 +944,10 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
 <script>
 /* ══════════════════════════════════════════════════════════════
-   오목 도감 v1.2 · 원스토어 Web 상품 (H5 Game SDK v1.2.0) 빌드
-   15×15 · 렌주룰 금수 · 스테이지 1-1~1-10 · 자유 대전 4단계
+   돌꾸 오목 v1.3 · 앱인토스(Apps in Toss) 미니앱
+   15×15 · 렌주룰 금수 · 스테이지 1-1~3-10(30단계) · 자유 대전 4단계
    한 폰 2인 · 2단 착수 · 복기 · 출석+도전 바둑돌 도감 7종
-   v1.2 — 3일 연속 접속 보상 '겨울 눈꽃' 시즌 스킨 추가
+   v1.3 — 스테이지 30단계(3챕터) 확장 · 단계별 AI 세기 세분화
    서버 없이 localStorage 에만 저장합니다.
    ══════════════════════════════════════════════════════════════ */
 (function () {
@@ -1033,19 +968,72 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   };
   var LEVEL_ORDER = ['easy', 'medium', 'hard', 'master'];
 
-  /* 스테이지 1-1 ~ 1-10 — 단계가 오를수록 수 읽기·수비가 강해집니다 */
-  var STAGES = [
-    { key: '1-1',  name: '첫 수',     tag: '새싹',  hint: '한 수씩 이어 보면 이겨요', cfg: { depth: 0, width: 1, mistake: 0.55, pool: 7, blockWin: 0.40, atk: 0.95, def: 0.25, budget: 400 } },
-    { key: '1-2',  name: '돌 하나',   tag: '새싹',  hint: '내 돌을 이어 붙여 보세요', cfg: { depth: 0, width: 2, mistake: 0.45, pool: 7, blockWin: 0.60, atk: 0.96, def: 0.40, budget: 500 } },
-    { key: '1-3',  name: '눈치',      tag: '새싹+', hint: '상대 삼을 슬슬 막아요',  cfg: { depth: 0, width: 3, mistake: 0.34, pool: 6, blockWin: 0.78, atk: 1,    def: 0.58, budget: 600 } },
-    { key: '1-4',  name: '첫 벽',     tag: '초보',  hint: '금수를 조심해 보세요',   cfg: { depth: 0, width: 4, mistake: 0.24, pool: 5, blockWin: 0.90, atk: 1,    def: 0.72, budget: 800 } },
-    { key: '1-5',  name: '삼삼 주의', tag: '초보+', hint: '한 수 앞을 보기 시작해요', cfg: { depth: 1, width: 4, mistake: 0.20, pool: 4, blockWin: 1,    atk: 1,    def: 0.90, budget: 1300 } },
-    { key: '1-6',  name: '수 읽기',   tag: '중수',  hint: '열린 사를 내주면 끝이에요', cfg: { depth: 1, width: 4, mistake: 0.12, pool: 4, blockWin: 1,    atk: 1,    def: 0.92, budget: 1300 } },
-    { key: '1-7',  name: '열린 사',   tag: '중수+', hint: '두 수 앞을 내다봐요',    cfg: { depth: 2, width: 5, mistake: 0.10, pool: 4, blockWin: 1,    atk: 1,    def: 0.95, budget: 3200 } },
-    { key: '1-8',  name: '사활',      tag: '고수',  hint: '공격과 수비를 같이 봐요', cfg: { depth: 2, width: 5, mistake: 0.06, pool: 3, blockWin: 1,    atk: 1,    def: 0.95, budget: 3200 } },
-    { key: '1-9',  name: '명인 문턱', tag: '고수+', hint: '세 수 앞, 거의 안 틀려요', cfg: { depth: 2, width: 5, mistake: 0.02, pool: 3, blockWin: 1,    atk: 1,    def: 0.95, budget: 3200 } },
-    { key: '1-10', name: '명인',      tag: '명인',  hint: '실수 한 번이면 끝나요',  cfg: { depth: 3, width: 5, mistake: 0,    pool: 3, blockWin: 1,    atk: 1,    def: 0.98, budget: 4400 } }
+  /* 스테이지 설정 기본값
+     depth  수 읽기 깊이 / width  뿌리 후보 폭 / mistake  실수율 / pool  실수 후보 수
+     blockWin  상대 5목 차단 확률 / atk  공격 가중 / def  수비 가중
+     budget  한 수 노드 상한 / ms  한 수 시간 상한(모바일에서도 1초 안쪽) / tactic  위협(열린 사·쌍사) 선처리 */
+  function stageCfg(o) {
+    var c = { depth: 0, width: 2, mistake: 0, pool: 2, blockWin: 1, atk: 1, def: 1, budget: 2500, ms: 600, tactic: 0 };
+    for (var k in o) if (o.hasOwnProperty(k)) c[k] = o[k];
+    return c;
+  }
+
+  /* 챕터 3개 × 10단계 = 30단계 */
+  var CHAPTERS = [
+    { n: 1, short: '입문', name: '입문 · 기본기', sub: '기초 수읽기', desc: '한 수씩 이어 붙이며 오목의 감을 잡아요' },
+    { n: 2, short: '중급', name: '중급 · 공방전', sub: '열린 3·4 포착', desc: '막고 치는 수 싸움, 열린 삼과 사를 다뤄요' },
+    { n: 3, short: '고수', name: '고수 · 마스터', sub: '깊은 탐색', desc: '세 수 앞을 읽는 AI와 마지막까지 붙어요' }
   ];
+  var CHAPTER_SIZE = 10;
+
+  /* 스테이지 1-1 ~ 3-10 — 단계가 오를수록 수 읽기·수비·위협 처리가 강해집니다 */
+  var STAGES = [
+    /* ── 챕터 1 · 입문 — 실수 줄이기와 한 수 읽기 ── */
+    { key: '1-1',  name: '첫 수',      tag: '새싹',   hint: '가운데부터 가볍게 한 수',   cfg: stageCfg({ depth: 0, width: 1, mistake: 0.55, pool: 7, blockWin: 0.40, atk: 0.95, def: 0.25, budget: 400,  ms: 120 }) },
+    { key: '1-2',  name: '이어 붙이기', tag: '새싹',   hint: '내 돌 둘을 붙여 보세요',    cfg: stageCfg({ depth: 0, width: 2, mistake: 0.45, pool: 7, blockWin: 0.60, atk: 0.96, def: 0.40, budget: 500,  ms: 130 }) },
+    { key: '1-3',  name: '눈치',        tag: '새싹+',  hint: '상대 삼을 슬슬 막아요',     cfg: stageCfg({ depth: 0, width: 3, mistake: 0.34, pool: 6, blockWin: 0.78, atk: 1,    def: 0.58, budget: 600,  ms: 140 }) },
+    { key: '1-4',  name: '첫 벽',       tag: '초보',   hint: '금수 자리는 피해 가요',     cfg: stageCfg({ depth: 0, width: 4, mistake: 0.24, pool: 5, blockWin: 0.90, atk: 1,    def: 0.72, budget: 800,  ms: 150 }) },
+    { key: '1-5',  name: '삼삼 주의',   tag: '초보+',  hint: '한 수 앞을 보기 시작해요',  cfg: stageCfg({ depth: 1, width: 3, mistake: 0.20, pool: 5, blockWin: 1,    atk: 1,    def: 0.80, budget: 900,  ms: 200 }) },
+    { key: '1-6',  name: '수 읽기',     tag: '중수',   hint: '열린 사를 내주면 끝이에요', cfg: stageCfg({ depth: 1, width: 4, mistake: 0.14, pool: 4, blockWin: 1,    atk: 1,    def: 0.88, budget: 1000, ms: 220 }) },
+    { key: '1-7',  name: '열린 사',     tag: '중수+',  hint: '두 수 앞을 내다봐요',       cfg: stageCfg({ depth: 1, width: 5, mistake: 0.10, pool: 4, blockWin: 1,    atk: 1,    def: 0.94, budget: 1200, ms: 250 }) },
+    { key: '1-8',  name: '사활',        tag: '고수',   hint: '공격과 수비를 같이 봐요',   cfg: stageCfg({ depth: 2, width: 4, mistake: 0.07, pool: 3, blockWin: 1,    atk: 1,    def: 0.96, budget: 1400, ms: 300, tactic: 1 }) },
+    { key: '1-9',  name: '견습',        tag: '고수+',  hint: '거의 틀리지 않는 벽이에요', cfg: stageCfg({ depth: 2, width: 5, mistake: 0.04, pool: 3, blockWin: 1,    atk: 1,    def: 0.98, budget: 1600, ms: 340, tactic: 1 }) },
+    { key: '1-10', name: '관문',        tag: '명인',   hint: '기본기의 마지막 관문이에요', cfg: stageCfg({ depth: 2, width: 5, mistake: 0.02, pool: 3, blockWin: 1,    atk: 1.01, def: 1.00, budget: 2000, ms: 400, tactic: 1 }) },
+
+    /* ── 챕터 2 · 중급 — 세 수 읽기와 공방 ── */
+    { key: '2-1',  name: '맞삼',        tag: '중수',   hint: '내 삼을 키우며 막아요',     cfg: stageCfg({ depth: 3, width: 4, mistake: 0.015, pool: 3, atk: 1,    def: 1.00, budget: 2400, ms: 430, tactic: 1 }) },
+    { key: '2-2',  name: '열린 삼',     tag: '중수+',  hint: '삼의 끝을 먼저 차지해요',   cfg: stageCfg({ depth: 3, width: 4, mistake: 0.012, pool: 3, atk: 1,    def: 1.01, budget: 2600, ms: 460, tactic: 1 }) },
+    { key: '2-3',  name: '사 만들기',   tag: '고수',   hint: '네 개가 되면 다음은 끝이에요', cfg: stageCfg({ depth: 3, width: 5, mistake: 0.009, pool: 3, atk: 1,    def: 1.02, budget: 3000, ms: 490, tactic: 1 }) },
+    { key: '2-4',  name: '막고 치기',   tag: '고수',   hint: '막은 다음 반격을 노려요',   cfg: stageCfg({ depth: 3, width: 5, mistake: 0.006, pool: 3, atk: 1,    def: 1.03, budget: 3400, ms: 530, tactic: 1 }) },
+    { key: '2-5',  name: '맞사',        tag: '고수+',  hint: '사끼리 부딪히면 먼저가 이겨요', cfg: stageCfg({ depth: 3, width: 6, mistake: 0.004, pool: 3, atk: 1.01, def: 1.04, budget: 3800, ms: 570, tactic: 1 }) },
+    { key: '2-6',  name: '쌍삼',        tag: '고수+',  hint: '두 길을 동시에 열어요',     cfg: stageCfg({ depth: 4, width: 4, mistake: 0.002, pool: 3, atk: 1.01, def: 1.05, budget: 4200, ms: 610, tactic: 1 }) },
+    { key: '2-7',  name: '쌍사',        tag: '명인',   hint: '두 방향 사는 막을 수 없어요', cfg: stageCfg({ depth: 4, width: 5, mistake: 0.001, pool: 3, atk: 1.02, def: 1.06, budget: 4800, ms: 650, tactic: 1 }) },
+    { key: '2-8',  name: '수 싸움',     tag: '명인',   hint: '한 수 차이가 판을 바꿔요',  cfg: stageCfg({ depth: 4, width: 5, atk: 1.02, def: 1.07, budget: 5400, ms: 690, tactic: 1 }) },
+    { key: '2-9',  name: '역습',        tag: '명인+',  hint: '수비 같은 한 수가 공격이 돼요', cfg: stageCfg({ depth: 4, width: 6, atk: 1.03, def: 1.08, budget: 6000, ms: 730, tactic: 1 }) },
+    { key: '2-10', name: '공방의 끝',   tag: '명인+',  hint: '공방의 감각을 시험해요',    cfg: stageCfg({ depth: 4, width: 6, atk: 1.03, def: 1.09, budget: 6600, ms: 770, tactic: 1 }) },
+
+    /* ── 챕터 3 · 고수 — 깊은 탐색과 필승 수순 ── */
+    { key: '3-1',  name: '깊은 수',     tag: '마스터', hint: '세 수 뒤를 내다봐요',       cfg: stageCfg({ depth: 5, width: 4, atk: 1.04, def: 1.09, budget: 7200, ms: 800, tactic: 1 }) },
+    { key: '3-2',  name: '필승 수순',   tag: '마스터', hint: '이기는 길만 골라 둬요',     cfg: stageCfg({ depth: 5, width: 5, atk: 1.04, def: 1.10, budget: 7800, ms: 820, tactic: 1 }) },
+    { key: '3-3',  name: '버티기',      tag: '마스터', hint: '지는 수는 두지 않아요',     cfg: stageCfg({ depth: 5, width: 5, atk: 1.05, def: 1.10, budget: 8400, ms: 840, tactic: 1 }) },
+    { key: '3-4',  name: '함정',        tag: '마스터+', hint: '미끼를 물면 바로 끝나요',  cfg: stageCfg({ depth: 5, width: 6, atk: 1.05, def: 1.11, budget: 9000, ms: 860, tactic: 1 }) },
+    { key: '3-5',  name: '판 읽기',     tag: '마스터+', hint: '판 전체를 보고 둬요',      cfg: stageCfg({ depth: 5, width: 6, atk: 1.06, def: 1.11, budget: 9600, ms: 880, tactic: 1 }) },
+    { key: '3-6',  name: '무결점',      tag: '마스터+', hint: '실수가 사라졌어요',        cfg: stageCfg({ depth: 6, width: 4, atk: 1.06, def: 1.12, budget: 10400, ms: 890, tactic: 1 }) },
+    { key: '3-7',  name: '압박',        tag: '그랜드', hint: '한 수 한 수가 조여 와요',   cfg: stageCfg({ depth: 6, width: 5, atk: 1.07, def: 1.13, budget: 11200, ms: 900, tactic: 1 }) },
+    { key: '3-8',  name: '수읽기 끝',   tag: '그랜드', hint: '다음 수가 이미 보여요',    cfg: stageCfg({ depth: 6, width: 5, atk: 1.08, def: 1.14, budget: 12000, ms: 900, tactic: 1 }) },
+    { key: '3-9',  name: '정상',        tag: '그랜드', hint: '이제 사람이 더 세요',      cfg: stageCfg({ depth: 6, width: 6, atk: 1.09, def: 1.15, budget: 13000, ms: 900, tactic: 1 }) },
+    { key: '3-10', name: '돌꾸',        tag: '전설',   hint: '돌꾸의 마지막 한 수',      cfg: stageCfg({ depth: 7, width: 6, atk: 1.10, def: 1.16, budget: 14000, ms: 900, tactic: 1 }) }
+  ];
+
+  /* stage 키('2-7') ↔ 번호(17) */
+  function stageNumOfKey(k) {
+    var m = /^(\d+)-(\d+)$/.exec(String(k || ''));
+    if (!m) return 0;
+    var ch = +m[1], idx = +m[2];
+    if (!(ch >= 1 && idx >= 1 && idx <= CHAPTER_SIZE)) return 0;
+    return (ch - 1) * CHAPTER_SIZE + idx;
+  }
+  function chapterOf(n) { return Math.max(1, Math.min(CHAPTERS.length, Math.ceil((n || 1) / CHAPTER_SIZE))); }
 
   /* 바둑돌 도감 — 출석 보상 + 승리·스테이지 도전 과제 */
   var SKINS = [
@@ -1055,7 +1043,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     { id: 'pearl',     name: '영롱 자개·진주',  note: '일주일 달성 보상',           cond: '7일 연속 접속',    goal: { type: 'streak', need: 7 } },
     { id: 'glass',     name: '물방울 유리구슬', note: '빛을 머금은 투명한 돌',      cond: '스테이지 1-5 클리어', goal: { type: 'stage', need: 5 } },
     { id: 'gold',      name: '황금·비취 명인',  note: '한 달 달성 보상',            cond: '30일 연속 접속',   goal: { type: 'streak', need: 30 } },
-    { id: 'starlight', name: '별빛 명인',       note: '1-10을 모두 깬 자의 돌',     cond: '스테이지 1-10 클리어', goal: { type: 'stage', need: 10 }, special: true }
+    { id: 'starlight', name: '별빛 명인',       note: '3-10까지 모두 깬 자의 돌',  cond: '스테이지 3-10 클리어', goal: { type: 'stage', need: 30 }, special: true }
   ];
   var THEMES = [
     { id: 'wood',  name: '따뜻한 원목', bg: ['#F4DCB8', '#E4C08D', '#D3A76E'], line: 'rgba(122,84,40,.60)', star: 'rgba(92,62,28,.78)', grain: 'rgba(150,104,52,.10)' },
@@ -1108,8 +1096,9 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
           for (var k in p.stages) {
             if (!p.stages.hasOwnProperty(k)) continue;
             var rec = p.stages[k];
-            var n = parseInt(String(k).split('-')[1], 10);
+            var n = stageNumOfKey(k);
             if (!(n >= 1 && n <= STAGES.length)) continue;
+            if (STAGES[n - 1].key !== String(k)) continue;
             var st = rec && rec.stars ? Math.max(0, Math.min(3, rec.stars | 0)) : 0;
             if (rec && (rec.cleared || st)) d.stages[k] = { cleared: true, stars: Math.max(1, st), at: rec.at || '' };
           }
@@ -1128,44 +1117,6 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   }
-
-  /* ───────────── 원스토어 H5 SDK 브리지 (v1.2.0) ─────────────
-     일반 브라우저에서는 한 번도 호출되지 않습니다.
-     HEAD 의 모듈 스크립트가 pause/resume/exit 를 이 함수들로 넘깁니다. */
-  var sdkPaused = false, sdkMuted = false, sdkReady = false;
-  function sdkSaveNow() {
-    /* exit: 0.5초 안에 끝나는 동기 저장만 */
-    try { save(); } catch (e) {}
-  }
-  function sdkPause(ev) {
-    sdkPaused = true;
-    try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {}
-    sdkSaveNow();
-  }
-  function sdkResume(ev) {
-    sdkPaused = false;
-    if (ev && typeof ev.ringerSilent === 'boolean') sdkMuted = ev.ringerSilent;
-    if (!sdkMuted && S.settings.sound) {
-      try { if (ac && ac.state === 'suspended') ac.resume(); } catch (e) {}
-    }
-  }
-  function sdkEnv(info) {
-    if (info && typeof info.ringerSilent === 'boolean') sdkMuted = info.ringerSilent;
-  }
-  window.__omokBridge = {
-    pause: sdkPause,
-    resume: sdkResume,
-    applyEnvironment: sdkEnv,
-    saveProgress: sdkSaveNow,
-    isReady: function () { return sdkReady; },
-    requestQuit: function () {
-      try {
-        if (typeof window.__omokQuit === 'function') { sdkSaveNow(); window.__omokQuit(); return true; }
-      } catch (e) {}
-      return false;
-    },
-    state: function () { return { ready: sdkReady, paused: sdkPaused, muted: sdkMuted }; }
-  };
 
   /* ───────────── 날짜 · 출석 ───────────── */
   function ymd(d) {
@@ -1225,11 +1176,11 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     if (g.type === 'stage') {
       var mc = maxCleared();
       var met = mc >= g.need;
-      var now = currentStage();
+      var needKey = STAGES[Math.max(0, Math.min(STAGES.length - 1, g.need - 1))].key;
       return {
         cur: Math.min(mc, g.need), need: g.need, ratio: Math.min(1, mc / g.need), met: met,
-        text: '스테이지 1-' + g.need + ' 클리어',
-        prog: met ? '1-' + g.need + ' 클리어' : '지금 1-' + now + ' 도전 중'
+        text: '스테이지 ' + needKey + ' 클리어',
+        prog: met ? needKey + ' 클리어' : '지금 ' + STAGES[currentStage() - 1].key + ' 도전 중'
       };
     }
     return { cur: 0, need: 1, ratio: 0, text: s.cond, prog: '', met: false };
@@ -1431,11 +1382,14 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     return { list: list, best: best };
   }
 
-  var searchBudget = 0;
+  var searchBudget = 0, searchDeadline = 0, abCut = false;
+  var lastDepthDone = 0, lastSearch = { depth: 0, ms: 0 };
+  function outOfTime() { return searchDeadline > 0 && Date.now() >= searchDeadline; }
 
   /* 네가 판단하는 노드 — side 관점 점수 */
   function abNode(depth, side, alpha, beta, width, def) {
-    if (--searchBudget <= 0) return 0;
+    if (abCut) return 0;
+    if (--searchBudget <= 0 || outOfTime()) { abCut = true; return 0; }
     var opp = side === B ? W : B;
     var cands = candidatesFor(side);
     if (!cands.length) return 0;
@@ -1454,6 +1408,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       board[idx(m.r, m.c)] = side;
       var v = -abNode(depth - 1, opp, -beta, -alpha, Math.max(2, width - 1), def);
       board[idx(m.r, m.c)] = EMPTY;
+      if (abCut) return 0;
       if (v > bestVal) bestVal = v;
       if (bestVal > alpha) alpha = bestVal;
       if (alpha >= beta) break;
@@ -1461,7 +1416,33 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     return bestVal;
   }
 
+  /* 한 깊이 뿌리 탐색 — 시간이 끊기면 { cut:true } 로 돌려주고 그 깊이는 버립니다 */
+  function rootSearch(me, opp, list, width, depth, cfg) {
+    searchBudget = cfg.budget || 2500;
+    var bst = null, bV = -Infinity;
+    for (var t = 0; t < width; t++) {
+      var m = list[t];
+      board[idx(m.r, m.c)] = me;
+      var v = -abNode(depth - 1, opp, -Infinity, Infinity, Math.max(2, width - 1), cfg.def);
+      board[idx(m.r, m.c)] = EMPTY;
+      if (abCut) return { best: null, cut: true };
+      v += m.b * 0.4;
+      if (v > bV) { bV = v; bst = m; }
+    }
+    return { best: bst, val: bV, cut: false };
+  }
+
+  var THREAT = 260000;   // 한 수로 열린 사·쌍사가 생기는 자리(막을 수 없음)
+
   function chooseMove(cfg) {
+    var t0 = Date.now();
+    lastDepthDone = 0;
+    var mv = chooseMoveInner(cfg);
+    lastSearch = { depth: lastDepthDone, ms: Date.now() - t0 };
+    return mv;
+  }
+
+  function chooseMoveInner(cfg) {
     var me = currentTurn(), opp = me === B ? W : B;
     var cands = candidatesFor(me);
     if (!cands.length) return null;
@@ -1480,6 +1461,17 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       blocks.sort(function (a, b) { return (b.my + b.th * 0.15) - (a.my + a.th * 0.15); });
       return blocks[0];
     }
+    // 2.5) 중급 이상 — 열린 사·쌍사는 그 자리를 먼저 처리
+    if (cfg.tactic) {
+      var kill = null, stop = null, i;
+      for (i = 0; i < list.length; i++) {
+        var x = list[i];
+        if (x.my >= THREAT && (!kill || x.my + x.th > kill.my + kill.th)) kill = x;
+        if (x.th >= THREAT && (!stop || x.my + x.th * 0.2 > stop.my + stop.th * 0.2)) stop = x;
+      }
+      if (kill) return kill;
+      if (stop) return stop;
+    }
     // 3) 실수 — 약한 단계는 후보 중 아무거나
     if (cfg.mistake && Math.random() < cfg.mistake) {
       list.sort(function (a, b) { return (b.my + b.th * cfg.def) - (a.my + a.th * cfg.def); });
@@ -1488,25 +1480,79 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     }
 
     list.sort(function (a, b) { return (b.my * (cfg.atk || 1) + b.th * cfg.def) - (a.my * (cfg.atk || 1) + a.th * cfg.def); });
+    var width = Math.min(cfg.width, list.length);
     if (!cfg.depth) return list[0];
 
-    // 4) 한 수 이상 앞 읽기
-    var width = Math.min(cfg.width, list.length);
-    searchBudget = cfg.budget || 2500;
-    var best = list[0], bestV = -Infinity;
-    for (var t = 0; t < width; t++) {
-      var m = list[t];
-      board[idx(m.r, m.c)] = me;
-      var v = -abNode(cfg.depth - 1, opp, -Infinity, Infinity, Math.max(2, cfg.width - 1), cfg.def);
-      board[idx(m.r, m.c)] = EMPTY;
-      v += m.b * 0.4;
-      if (v > bestV) { bestV = v; best = m; }
+    // 4) 단계별 깊이 — 1수부터 차례로 깊여 가며, 시간이 끊기면 직전 깊이의 답을 씁니다
+    var best = list[0];
+    searchDeadline = Date.now() + (cfg.ms || 900);
+    abCut = false;
+    for (var d = 1; d <= cfg.depth; d++) {
+      var r = rootSearch(me, opp, list, width, d, cfg);
+      if (r.cut || !r.best) break;
+      best = r.best;
+      lastDepthDone = d;
+      var bi = list.indexOf(best);
+      if (bi > 0) { list.splice(bi, 1); list.unshift(best); }
+      if (outOfTime()) break;
     }
+    searchDeadline = 0;
     return best;
   }
 
   function chooseAI(level) { return chooseMove((LEVELS[level] || LEVELS.medium).cfg); }
   function chooseStageAI(n) { return chooseMove(stageDef(n).cfg); }
+
+  /* ── 세기 측정용 대국(화면 없이 board/moves 만 바꿔치기) ── */
+  var OPENINGS = [[7, 7], [7, 6], [6, 7], [8, 8], [6, 6], [5, 9], [9, 5], [8, 6]];
+  function runMatch(cfgBlack, cfgWhite, op) {
+    var sB = board, sM = moves, sO = over, sW = winner, sC = winCells;
+    board = new Uint8Array(N * N); moves = []; over = false; winner = 0; winCells = null;
+    var maxMs = 0;
+    board[idx(op[0], op[1])] = B; moves.push({ r: op[0], c: op[1], p: B });
+    while (!over && moves.length < N * N) {
+      var side = currentTurn();
+      var t0 = Date.now();
+      var mv = chooseMove(side === B ? cfgBlack : cfgWhite);
+      var dt = Date.now() - t0;
+      if (dt > maxMs) maxMs = dt;
+      if (!mv) break;
+      board[idx(mv.r, mv.c)] = side;
+      moves.push({ r: mv.r, c: mv.c, p: side });
+      var w = findFive(mv.r, mv.c, side);
+      if (w) { over = true; winner = side; winCells = w; break; }
+    }
+    var res = { winner: winner, moves: moves.length, maxMs: maxMs };
+    board = sB; moves = sM; over = sO; winner = sW; winCells = sC;
+    return res;
+  }
+  function duelCfg(cfgA, cfgB, games) {
+    var out = { a: 0, b: 0, draw: 0, maxMs: 0, moves: 0, list: [] };
+    for (var g = 0; g < (games || 4); g++) {
+      var aBlack = (g % 2 === 0);
+      var r = aBlack ? runMatch(cfgA, cfgB, OPENINGS[g % OPENINGS.length])
+        : runMatch(cfgB, cfgA, OPENINGS[g % OPENINGS.length]);
+      var who = r.winner === 0 ? 'draw' : (((r.winner === B) === aBlack) ? 'a' : 'b');
+      out[who]++;
+      out.moves += r.moves;
+      if (r.maxMs > out.maxMs) out.maxMs = r.maxMs;
+      out.list.push(who + ':' + r.moves + '수(' + r.maxMs + 'ms)');
+    }
+    return out;
+  }
+  /* 단계 AI 를 실제처럼 백으로 두고 흑 상대와 붙여 본 성적 */
+  function sparCfg(cfgWhite, cfgBlack, games) {
+    var out = { win: 0, lose: 0, draw: 0, maxMs: 0, moves: 0, list: [] };
+    for (var g = 0; g < (games || 4); g++) {
+      var r = runMatch(cfgBlack, cfgWhite, OPENINGS[g % OPENINGS.length]);
+      var who = r.winner === 0 ? 'draw' : (r.winner === W ? 'win' : 'lose');
+      out[who]++;
+      out.moves += r.moves;
+      if (r.maxMs > out.maxMs) out.maxMs = r.maxMs;
+      out.list.push(who + ':' + r.moves + '수(' + r.maxMs + 'ms)');
+    }
+    return out;
+  }
 
   /* ───────────── 렌더 ───────────── */
   function themeOf(id) {
@@ -1699,7 +1745,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   function startStage(n) {
     n = Math.max(1, Math.min(STAGES.length, n | 0));
     if (n > 1 && !clearedStage(n - 1)) {
-      toast('앞 단계를 먼저 깨면 열려요 · 지금은 1-' + currentStage());
+      toast('앞 단계를 먼저 깨면 열려요 · 지금은 ' + STAGES[currentStage() - 1].key);
       return false;
     }
     G = { mode: 'stage', level: PREF.level, stage: n, myColor: B };
@@ -1797,6 +1843,8 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
   function recordStageWin() {
     var def = stageDef(G.stage);
+    var wasCurrent = (G.stage === currentStage());
+    if (wasCurrent) chapSel = 0;
     var stars = 1;
     if (undoCount === 0) stars = (moves.length <= 50) ? 3 : 2;
     lastStars = stars;
@@ -1861,7 +1909,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       }
       if (!mv) return;
       placeStone(mv.r, mv.c);
-    }, G.mode === 'stage' ? 260 : 280 + Math.floor(Math.random() * 220));
+    }, G.mode === 'stage' ? 120 : 280 + Math.floor(Math.random() * 220));
   }
 
   function undo() {
@@ -1917,20 +1965,25 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
         starsEl.innerHTML = starRow(lastStars);
         starsEl.hidden = false;
         if (G.stage < STAGES.length) {
-          sub.textContent = lastStars === 3 ? '무르기 없이 50수 안에 끝냈어요 · 1-' + (G.stage + 1) + ' 단계가 열렸어요'
-            : lastStars === 2 ? '무르기 없이 깔끔하게 이겼어요 · 1-' + (G.stage + 1) + ' 단계가 열렸어요'
+          var nextDef = STAGES[G.stage];
+          var chapterEnd = (G.stage % CHAPTER_SIZE === 0);
+          var opened = chapterEnd
+            ? '챕터 ' + chapterOf(G.stage + 1) + '가 열렸어요'
+            : nextDef.key + ' 단계가 열렸어요';
+          sub.textContent = lastStars === 3 ? '무르기 없이 50수 안에 끝냈어요 · ' + opened
+            : lastStars === 2 ? '무르기 없이 깔끔하게 이겼어요 · ' + opened
               : '이겼어요 · 무르기 없이 두면 별이 늘어나요';
           btnNext.hidden = false;
-          btnNext.textContent = '다음 스테이지(1-' + (G.stage + 1) + ') 도전';
+          btnNext.textContent = chapterEnd ? '챕터 ' + chapterOf(G.stage + 1) + ' 시작(' + nextDef.key + ') 도전' : '다음 스테이지(' + nextDef.key + ') 도전';
           btnAgain.className = 'btn btn-line mt12';
           btnAgain.textContent = '이 단계 다시 도전';
         } else {
-          sub.textContent = '10단계를 모두 깼어요 · 이제 명인이에요';
+          sub.textContent = '30단계를 모두 깼어요 · 이제 돌꾸 앞에서는 사람이 더 세요';
           badge.hidden = false;
-          badge.textContent = '🏆 스테이지 올클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3);
+          badge.textContent = '🏆 돌꾸 오목 올클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3);
           btnHome.className = 'btn btn-primary mt12';
           btnAgain.className = 'btn btn-line mt12';
-          btnAgain.textContent = '1-10 다시 도전';
+          btnAgain.textContent = STAGES[STAGES.length - 1].key + ' 다시 도전';
         }
       } else {
         title.innerHTML = '스테이지 ' + def.key + ' <em>실패</em>';
@@ -2077,6 +2130,30 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   }
 
   /* ───────────── 홈 렌더 ───────────── */
+  var chapSel = 0;   // 0이면 지금 도전 중인 단계의 챕터를 따라갑니다
+  function selChapter() { return chapSel || chapterOf(currentStage()); }
+  function chapterClearedCount(c) {
+    var cnt = 0;
+    for (var i = (c - 1) * CHAPTER_SIZE + 1; i <= c * CHAPTER_SIZE; i++) if (clearedStage(i)) cnt++;
+    return cnt;
+  }
+  function chapterStars(c) {
+    var t = 0;
+    for (var i = (c - 1) * CHAPTER_SIZE + 1; i <= c * CHAPTER_SIZE; i++) t += stageStars(i);
+    return t;
+  }
+  function chapterTabsHTML(active) {
+    var h = '';
+    for (var i = 0; i < CHAPTERS.length; i++) {
+      var c = CHAPTERS[i], cnt = chapterClearedCount(c.n);
+      h += '<button type="button" class="ch-tab" role="tab" data-ch="' + c.n + '"' +
+        ' aria-selected="' + (c.n === active ? 'true' : 'false') + '"' +
+        ' aria-label="' + c.n + '챕터 ' + c.name + ' ' + cnt + '단계 클리어">' +
+        '<b>' + c.n + ' · ' + c.short + '</b><span>' + cnt + '/' + CHAPTER_SIZE + '</span></button>';
+    }
+    return h;
+  }
+
   function stageChipHTML(n) {
     var cleared = clearedStage(n), cur = (n === currentStage()) && !clearedStage(STAGES.length);
     var locked = n > 1 && !clearedStage(n - 1);
@@ -2089,7 +2166,8 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       stars = '<span class="st-stars">' + (locked ? '잠금' : '도전') + '</span>';
     }
     return '<button type="button" class="stage-chip" data-stage="' + n + '" data-state="' + state + '"' +
-      (locked ? ' data-locked="1"' : '') + ' aria-label="스테이지 ' + STAGES[n - 1].key + ' ' + (locked ? '잠김' : (cleared ? '클리어' : '도전')) + '">' +
+      (cur ? ' data-cur="1"' : '') + (locked ? ' data-locked="1"' : '') +
+      ' aria-label="스테이지 ' + STAGES[n - 1].key + ' ' + (locked ? '잠김' : (cleared ? '클리어' : '도전')) + '">' +
       '<b>' + STAGES[n - 1].key + '</b>' + stars + '</button>';
   }
 
@@ -2109,7 +2187,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     var nx = nextReward();
     var msg = $('streakMsg');
     if (!nx) {
-      msg.innerHTML = '모든 바둑돌을 모았어요 · <b>명인</b>';
+      msg.innerHTML = '모든 바둑돌을 모았어요 · <b>전설</b>';
     } else {
       var g = nx.g;
       if (nx.s.goal.type === 'wins') {
@@ -2117,22 +2195,33 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       } else if (nx.s.goal.type === 'streak') {
         msg.innerHTML = g.need + '일 채우면 <b>' + nx.s.name + '</b> · ' + (g.need - g.cur) + '일 남았어요';
       } else {
-        msg.innerHTML = '스테이지 1-' + g.need + ' 깨면 <b>' + nx.s.name + '</b>';
+        msg.innerHTML = '스테이지 ' + STAGES[g.need - 1].key + ' 깨면 <b>' + nx.s.name + '</b>';
       }
     }
 
-    // 스테이지 카드
+    // 스테이지 카드 — 챕터 탭 + 그 챕터의 10단계
+    var chSel = selChapter();
+    $('chTabsHome').innerHTML = chapterTabsHTML(chSel);
     var grid = $('stageGridHome');
     var html = '';
-    for (var s2 = 1; s2 <= STAGES.length; s2++) html += stageChipHTML(s2);
+    for (var s2 = (chSel - 1) * CHAPTER_SIZE + 1; s2 <= chSel * CHAPTER_SIZE; s2++) html += stageChipHTML(s2);
     grid.innerHTML = html;
+    $('stageGridHome').setAttribute('aria-label', CHAPTERS[chSel - 1].name + ' 스테이지');
     $('stageProgress').textContent = clearedCount() + '/' + STAGES.length;
     var cur = currentStage();
     var allClear = clearedStage(STAGES.length);
-    $('stageDesc').textContent = allClear
-      ? '모두 클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3)
-      : '1-' + cur + ' 도전 중 · 이기면 열려요';
-    $('btnStagePlay').textContent = allClear ? '스테이지 1-10 다시 도전' : '스테이지 ' + STAGES[cur - 1].key + ' · ' + STAGES[cur - 1].name + ' 도전';
+    if (allClear) {
+      $('stageDesc').textContent = '모두 클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3);
+    } else if (chSel === chapterOf(cur)) {
+      $('stageDesc').textContent = STAGES[cur - 1].key + ' 도전 중 · 이기면 열려요';
+    } else {
+      $('stageDesc').textContent = CHAPTERS[chSel - 1].name + ' · ' + chapterClearedCount(chSel) + '/' + CHAPTER_SIZE;
+    }
+    $('btnStagePlay').textContent = allClear
+      ? '스테이지 ' + STAGES[STAGES.length - 1].key + ' 다시 도전'
+      : (chSel === chapterOf(cur)
+        ? '스테이지 ' + STAGES[cur - 1].key + ' · ' + STAGES[cur - 1].name + ' 도전'
+        : '이어서 도전 · ' + STAGES[cur - 1].key);
 
     var cont = $('contCard');
     if (S.saved && S.saved.moves && S.saved.moves.length) {
@@ -2157,29 +2246,43 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 
   /* ───────────── 스테이지 목록 ───────────── */
   function renderStageSheet() {
+    var chSel = selChapter();
+    $('stageSheetSub').textContent = clearedCount() + '/' + STAGES.length + ' 클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3);
+    $('chTabsSheet').innerHTML = chapterTabsHTML(chSel);
+
+    var ch = CHAPTERS[chSel - 1], cnt = chapterClearedCount(chSel);
+    $('chHead').innerHTML =
+      '<div class="ch-head-top"><b>' + ch.name + '</b><span>' + cnt + '/' + CHAPTER_SIZE + ' · 별 ' + chapterStars(chSel) + '/' + (CHAPTER_SIZE * 3) + '</span></div>' +
+      '<p class="ch-head-desc">' + ch.desc + '</p>' +
+      '<span class="ch-bar"><i style="width:' + Math.round(cnt / CHAPTER_SIZE * 100) + '%"></i></span>';
+
     var list = $('stageList');
     list.innerHTML = '';
-    $('stageSheetSub').textContent = clearedCount() + '/' + STAGES.length + ' 클리어 · 별 ' + totalStars() + '/' + (STAGES.length * 3);
-    STAGES.forEach(function (def, i) {
-      var n = i + 1;
-      var cleared = clearedStage(n), locked = n > 1 && !clearedStage(n - 1);
-      var s = stageStars(n);
-      var row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'stage-row';
-      row.dataset.state = cleared ? 'cleared' : (locked ? 'locked' : 'current');
-      row.innerHTML =
-        '<span class="stage-no">' + def.key + '</span>' +
-        '<span class="stage-info"><b>' + def.name + '</b><span>' + def.tag + ' · ' + def.hint + '</span></span>' +
-        '<span class="stage-row-stars">' + (cleared ? '★★★'.slice(0, s) + '☆☆☆'.slice(0, 3 - s) : '') + '</span>' +
-        '<span class="stage-go">' + (locked ? '잠김' : (cleared ? '다시' : '도전')) + '</span>';
-      row.addEventListener('click', function () {
-        if (locked) { toast('1-' + (n - 1) + '을 먼저 깨면 열려요'); return; }
-        closeSheets();
-        startStage(n);
-      });
-      list.appendChild(row);
-    });
+    for (var n = (chSel - 1) * CHAPTER_SIZE + 1; n <= chSel * CHAPTER_SIZE; n++) {
+      (function (n) {
+        var def = STAGES[n - 1];
+        var cleared = clearedStage(n), locked = n > 1 && !clearedStage(n - 1);
+        var cur = n === currentStage() && !clearedStage(STAGES.length);
+        var s = stageStars(n);
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'stage-row';
+        row.dataset.state = cleared ? 'cleared' : (locked ? 'locked' : 'current');
+        row.dataset.stage = n;
+        if (cur) row.dataset.cur = '1';
+        row.innerHTML =
+          '<span class="stage-no">' + def.key + '</span>' +
+          '<span class="stage-info"><b>' + def.name + (cur ? ' <em class="now">도전 중</em>' : '') + '</b><span>' + def.tag + ' · ' + def.hint + '</span></span>' +
+          '<span class="stage-row-stars">' + (cleared ? '★★★'.slice(0, s) + '☆☆☆'.slice(0, 3 - s) : '') + '</span>' +
+          '<span class="stage-go">' + (locked ? '잠금' : (cleared ? '다시' : '도전')) + '</span>';
+        row.addEventListener('click', function () {
+          if (locked) { toast(STAGES[n - 2].key + '을 먼저 깨면 열려요'); return; }
+          closeSheets();
+          startStage(n);
+        });
+        list.appendChild(row);
+      })(n);
+    }
   }
 
   /* ───────────── 도감 ───────────── */
@@ -2312,7 +2415,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   }
 
   function clack(isWin) {
-    if (!S.settings.sound || sdkMuted || sdkPaused) return;
+    if (!S.settings.sound) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -2374,8 +2477,6 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
   /* ───────────── 나가기 · 종료 ───────────── */
   function closeMiniApp() {
     closing = true;
-    /* 원스토어 Web 상품: SDK quit() 로 종료 (저장은 quit 전에 동기로) */
-    try { if (window.__omokBridge && window.__omokBridge.requestQuit()) return; } catch (e) {}
     try {
       if (window.AppsInToss && typeof window.AppsInToss.close === 'function') { window.AppsInToss.close(); return; }
       if (window.__AIT_CLOSE && typeof window.__AIT_CLOSE === 'function') { window.__AIT_CLOSE(); return; }
@@ -2385,7 +2486,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       try { history.back(); } catch (e) {}
       setTimeout(function () {
         closing = false;
-        toast('화면을 닫으면 앱을 나갈 수 있어요');
+        toast('토스 앱 아래 홈 바를 눌러 나갈 수 있어요');
       }, 400);
     }, 120);
   }
@@ -2413,7 +2514,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       });
       return;
     }
-    askConfirm('앱을 나갈까요?', '한판 오목을 닫아요. 저장된 기록은 그대로 남아요.', '나가기', closeMiniApp);
+    askConfirm('앱을 나갈까요?', '돌꾸 오목을 닫아요. 저장된 기록은 그대로 남아요.', '나가기', closeMiniApp);
   }
 
   /* ───────────── 이벤트 ───────────── */
@@ -2428,8 +2529,21 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       var b = ev.target.closest ? ev.target.closest('.stage-chip') : null;
       if (!b) return;
       var n = +b.dataset.stage;
-      if (b.dataset.locked === '1') { toast('1-' + (n - 1) + '을 먼저 깨면 열려요'); return; }
+      if (b.dataset.locked === '1') { toast(STAGES[n - 2].key + '을 먼저 깨면 열려요'); return; }
       startStage(n);
+    });
+    ['chTabsHome', 'chTabsSheet'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.ch-tab') : null;
+        if (!b) return;
+        var c = +b.dataset.ch;
+        if (!c || c === selChapter()) return;
+        chapSel = c;
+        renderHome();
+        if (!$('stageSheet').hidden) renderStageSheet();
+      });
     });
 
     document.querySelectorAll('#segLevel button').forEach(function (b) {
@@ -2563,8 +2677,6 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     renderSettings();
     drawTurnStoneIdle();
     guardPush();
-    sdkReady = true;
-    try { document.dispatchEvent(new CustomEvent('omok:ready')); } catch (e) {}
     if (newly.length) {
       // 앱인토스 검수 기준: 진입하자마자 바텀시트를 자동으로 띄우지 않습니다.
       // 출석 보상은 토스트로 알리고, 실제 선택은 도감에서 하도록 유도합니다.
@@ -2599,6 +2711,7 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
         moves: moves.map(function (m) { return [m.r, m.c, m.p]; }),
         turn: currentTurn(), over: over, winner: winner,
         mode: G.mode, stage: G.stage, level: G.level,
+        chapter: G.stage ? chapterOf(G.stage) : 0,
         skin: S.skin, theme: S.theme, streak: S.streak.count,
         unlocked: S.unlocked.slice(), settings: Object.assign({}, S.settings),
         stages: JSON.parse(JSON.stringify(S.stages)),
@@ -2606,6 +2719,18 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
         saved: !!S.saved
       };
     },
+    stages: function () {
+      return STAGES.map(function (d, i) {
+        return { n: i + 1, key: d.key, ch: chapterOf(i + 1), name: d.name, tag: d.tag, hint: d.hint, cleared: clearedStage(i + 1), stars: stageStars(i + 1) };
+      });
+    },
+    chapters: function () {
+      return CHAPTERS.map(function (c) {
+        return { n: c.n, name: c.name, short: c.short, cleared: chapterClearedCount(c.n), stars: chapterStars(c.n), size: CHAPTER_SIZE };
+      });
+    },
+    selChapter: function () { return selChapter(); },
+    pickChapter: function (c) { chapSel = c | 0; renderHome(); if (!$('stageSheet').hidden) renderStageSheet(); },
     setStreak: function (n) {
       S.streak.count = Math.max(1, n | 0);
       S.streak.best = Math.max(S.streak.best, S.streak.count);
@@ -2656,6 +2781,29 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
     startStage: startStage,
     startGame: startGame,
     isForbidden: isForbidden,
+    /* 두 단계 세기 비교 — 흑/백 번갈아, 오프닝을 바꿔 가며 */
+    duel: function (a, b, games) {
+      return duelCfg(stageDef(a).cfg, stageDef(b).cfg, games || 4);
+    },
+    /* 단계 AI 를 실제처럼 백으로 두고, 상대 단계 설정을 흑으로 둔 승률 */
+    spar: function (stage, oppStage, games) {
+      return sparCfg(stageDef(stage).cfg, stageDef(oppStage).cfg, games || 4);
+    },
+    stageCfg: function (n) { return JSON.parse(JSON.stringify(stageDef(n).cfg)); },
+    /* 고정 국면에서 단계 AI 의 답·탐색 깊이·걸린 시간 재기 */
+    probe: function (n, arr) {
+      var sB = board, sM = moves, sO = over, sW = winner, sC = winCells, sG = G;
+      board = new Uint8Array(N * N); moves = []; over = false; winner = 0; winCells = null;
+      (arr || []).forEach(function (mc) {
+        var p = moves.length % 2 === 0 ? B : W;
+        board[idx(mc[0], mc[1])] = p; moves.push({ r: mc[0], c: mc[1], p: p });
+      });
+      G = { mode: 'stage', level: 'medium', stage: n, myColor: B };
+      var r = chooseMove(stageDef(n).cfg);
+      var out = { stage: n, mv: r ? [r.r, r.c] : null, depth: lastSearch.depth, ms: lastSearch.ms };
+      board = sB; moves = sM; over = sO; winner = sW; winCells = sC; G = sG;
+      return out;
+    },
     openSkins: function () { openSheet('skin'); },
     openStages: function () { openSheet('stage'); },
     sheets: function () {
@@ -2676,6 +2824,8 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       try { localStorage.removeItem(KEY); } catch (e) {}
       S = defaultState();
       attend();
+      queuedUnlock = []; pendingUnlock = null; unlockThen = null;
+      closeSheets(); $('unlockSheet').hidden = true;
       save(); renderHome(); renderSkins(); renderSettings();
       showView('home');
     },
@@ -2730,14 +2880,27 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
       for (var k = 0; k < moves.length; k++) if (board[idx(moves[k].r, moves[k].c)] === EMPTY) missing++;
       return { stones: cnt, moves: moves.length, stray: stray, missing: missing };
     },
-    forbidden: isForbidden,
-    sdk: function () { return window.__omokBridge ? window.__omokBridge.state() : null; }
+    forbidden: isForbidden
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
 
+</script>
+<!-- PWA: 서비스 워커 등록 (오프라인 실행·설치형 앱) -->
+<script>
+  (function () {
+    if (!('serviceWorker' in navigator)) return;
+    var secure = location.protocol === 'https:' ||
+                 location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!secure) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function (e) {
+        console.warn('[돌꾸 오목] 서비스 워커 등록 실패', e);
+      });
+    });
+  })();
 </script>
 </body>
 </html>

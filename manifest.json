@@ -1,0 +1,35 @@
+{
+  "id": "/omok-dogam/",
+  "name": "돌꾸 오목",
+  "short_name": "돌꾸 오목",
+  "description": "15×15 한 판, 3분이면 끝나요. 3챕터 30단계 스테이지(1-1~3-10)와 AI 입문·중수·고수·명인 대전, 한 폰 2인 대전, 2단 착수와 금수 표시까지.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/omok-dogam/",
+  "scope": "/omok-dogam/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F4F6",
+  "theme_color": "#F2F4F6",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
